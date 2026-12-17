@@ -1,0 +1,31 @@
+# Joi 2 — voice chat with a rigged 3D head
+
+Talk to Joi with your voice, hear her answer, and watch her talk back.
+
+**Live:** https://laozhuca.github.io/joi2/ (Chrome or Edge for the microphone; no key or sign-in needed)
+
+This combines:
+
+- **Head:** the rigged head from [laozhuca/mira](https://github.com/laozhuca/mira). `models/Mira-3D.glb` has a jaw bone, blend shapes for expressions and speech, eyes with glints, a mouth cavity and teeth. `rig.js` reads and draws it with WebGL2. It is Mira's reader, with download progress added.
+- **Brain, voice and lip sync:** from [laozhuca/joi](https://github.com/laozhuca/joi).
+  - Replies come from Joi's reply server (DeepSeek V4 Flash on OpenRouter). If the server can't be reached, SmolLM2 runs in the browser instead (`model.js`).
+  - Her voice is Kokoro-82M "Heart", running in the browser (`voice.js`, `models/kokoro`). The model reports the exact timing of every sound.
+  - `lipsync.js` turns those sounds into mouth shapes. `avatar.js` maps each shape onto Mira's fitted speech poses (Ah, Ee, Oh, F/V and jaw angle, from `Mira-Visemes.json`).
+
+## How she moves (`avatar.js`)
+
+- **Expressions:** cues in her replies such as `[smile]`, `[grin]`, `[laugh]`, `[wink]`, `[surprised]`, `[pout]` and `[ooh]` play Mira's fitted poses. While she talks, the mouth follows the speech and the eyes and cheeks keep the expression.
+- **Gestures:** nod, shake, tilt, shrug and eye-roll are head and brow movements.
+- **Moods:** her ears perk up and her eyes widen while she listens. While she thinks, she looks up and to the side.
+- **Idle:** she breathes, drifts and blinks, her hair sways, her ears twitch and she glances around.
+- **View:** drag to look around her. She turns back when you let go.
+
+## Run locally
+
+```bash
+python3 -m http.server 8000
+```
+
+Then open http://localhost:8000. The reply server only answers pages on `https://laozhuca.github.io`, so locally she falls back to the in-browser model.
+
+The site is plain static files served by GitHub Pages from `main`, with no build step.

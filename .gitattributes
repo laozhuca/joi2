@@ -1,0 +1,4 @@
+*.glb binary
+*.wav binary
+*.webp binary
+mira-3d-studio.html -diff -merge -text

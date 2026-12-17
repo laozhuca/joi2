@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Joi — voice companion</title>
+  <meta name="description" content="Talk with Joi, a voice chat companion with a rigged, talking 3D head." />
+  <link rel="icon" href="cat.svg" />
+  <link rel="stylesheet" href="style.css?v=1" />
+</head>
+<body>
+  <div id="stage">
+    <canvas id="avatar" aria-label="Joi, a talking 3D girl with silver hair and cat ears. Drag to look around her."></canvas>
+  </div>
+  <div id="credit">3D head: <a href="https://github.com/laozhuca/mira">Mira rig</a> · drag to look around</div>
+
+  <div id="loader" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+    <div class="loader-box">
+      <h2>Joi</h2>
+      <div class="bar"><div id="loadbar"></div></div>
+      <p id="loadtext">Loading Joi…</p>
+      <small>The first visit downloads about 125 MB; after that it loads from your browser's cache.</small>
+    </div>
+  </div>
+
+  <main id="panel">
+    <header>
+      <h1>Joi</h1>
+      <span id="status" class="status idle">idle</span>
+    </header>
+
+    <div id="log" aria-live="polite"></div>
+
+    <div id="interim"></div>
+
+    <div id="controls">
+      <button id="mic" class="mic" title="Tap to talk (Space)" aria-label="Talk">
+        <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>
+      </button>
+      <form id="textform">
+        <input id="text" autocomplete="off" placeholder="…or type a message" />
+        <button type="submit">Send</button>
+      </form>
+    </div>
+
+    <div id="options">
+      <label><input type="checkbox" id="handsfree" checked /> Hands-free (listen again after Joi speaks)</label>
+    </div>
+  </main>
+
+  <script type="module" src="app.js?v=1"></script>
+</body>
+</html>
