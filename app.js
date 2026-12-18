@@ -9,11 +9,11 @@ let state = 'idle';
 
 const avatar = new Avatar($('avatar'));
 window.joi = { avatar };
-// On phones the chat panel sits over the bottom of the screen: tell the avatar
+// On phones and tablets held upright the chat panel sits over the bottom of the screen: tell the avatar
 // how much, so it frames her above it.
 function fitAvatar() {
   const top = $('panel').getBoundingClientRect().top;
-  avatar.setCover(matchMedia('(max-width: 760px) and (orientation: portrait)').matches ? Math.max(0, 1 - top / innerHeight) : 0);
+  avatar.setCover(matchMedia('(max-width: 1100px) and (orientation: portrait)').matches ? Math.max(0, 1 - top / innerHeight) : 0);
 }
 addEventListener('resize', fitAvatar);
 new ResizeObserver(fitAvatar).observe($('panel'));
