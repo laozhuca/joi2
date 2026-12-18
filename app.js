@@ -107,11 +107,12 @@ const PHONE_VOICE = APPLE && 'speechSynthesis' in window && !FORCE_KOKORO;
 let voiceMode = null;
 
 // Fish Audio voices a visitor can choose for Joi (young female voices from
-// Fish Audio's public library). The choice is kept in this browser.
+// Fish Audio's public library); the first is hers by default. The choice is
+// kept in this browser.
 const FISH_VOICES = [
+  ['df5c6c19dca944918dcbd6f1368fd02f', 'Soft and playful: breathy, gentle'],
   ['98655a12fa944e26b274c535e5e03842', 'E-girl: cute and chatty'],
   ['1df12c4bb692423283fde2bdc7f84093', 'Cute anime girl: young and conversational'],
-  ['df5c6c19dca944918dcbd6f1368fd02f', 'Soft and playful: breathy, gentle'],
   ['133a046721784ebca050f078296087dd', 'Anime girl: soft, warm and playful'],
   ['d8f3b4c1199f4568a767ec54112d2b17', 'Anime girl: classic'],
   ['f88f4a28bb1d4cd7b34bc191b2202eb5', 'Lively anime girl: bright and expressive'],
