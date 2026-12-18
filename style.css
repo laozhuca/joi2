@@ -69,3 +69,7 @@ h1 { margin: 0; font-size: 22px; letter-spacing: 0.04em;
   #options { font-size: 12px; }
   #textform { min-width: 0; }
 }
+#voicerow { display: flex; align-items: center; gap: 8px; }
+#voicerow[hidden] { display: none; }
+#voice { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 8px; border: 1px solid #3a3452; background: #1a1727; color: var(--text); font-size: 13px; }
+#hearvoice { padding: 6px 10px; border-radius: 8px; border: none; background: #3a3452; color: var(--text); cursor: pointer; font-size: 13px; white-space: nowrap; }

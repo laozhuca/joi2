@@ -6,7 +6,7 @@
   <title>Joi — voice companion</title>
   <meta name="description" content="Talk with Joi, a voice chat companion with a rigged, talking 3D head." />
   <link rel="icon" href="cat.svg" />
-  <link rel="stylesheet" href="style.css?v=1" />
+  <link rel="stylesheet" href="style.css?v=2" />
 </head>
 <body>
   <div id="stage">
@@ -45,9 +45,14 @@
 
     <div id="options">
       <label><input type="checkbox" id="handsfree" checked /> Hands-free (listen again after Joi speaks)</label>
+      <div id="voicerow" hidden>
+        <label for="voice">Voice</label>
+        <select id="voice" aria-label="Joi's voice"></select>
+        <button id="hearvoice" type="button" title="Hear this voice">Hear it</button>
+      </div>
     </div>
   </main>
 
-  <script type="module" src="app.js?v=3"></script>
+  <script type="module" src="app.js?v=4"></script>
 </body>
 </html>

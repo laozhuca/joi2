@@ -106,6 +106,25 @@ const PHONE_VOICE = APPLE && 'speechSynthesis' in window && !FORCE_KOKORO;
 // 'kokoro' Kokoro in this browser (computers, when Fish isn't available, or ?kokoro).
 let voiceMode = null;
 
+// Fish Audio voices a visitor can choose for Joi (young female voices from
+// Fish Audio's public library). The choice is kept in this browser.
+const FISH_VOICES = [
+  ['98655a12fa944e26b274c535e5e03842', 'E-girl: cute and chatty'],
+  ['1df12c4bb692423283fde2bdc7f84093', 'Cute anime girl: young and conversational'],
+  ['df5c6c19dca944918dcbd6f1368fd02f', 'Soft and playful: breathy, gentle'],
+  ['133a046721784ebca050f078296087dd', 'Anime girl: soft, warm and playful'],
+  ['d8f3b4c1199f4568a767ec54112d2b17', 'Anime girl: classic'],
+  ['f88f4a28bb1d4cd7b34bc191b2202eb5', 'Lively anime girl: bright and expressive'],
+  ['9b4e0135d3ca479bb4f7c919c947d073', 'Soft e-girl: soft and warm'],
+  ['381b75513ffd4616a96f8a7fca6e3d5f', 'Soft girl: very soft and breathy'],
+  ['3b3698528082474791f9dd22f024fd3c', 'Relaxed girl: casual and friendly'],
+  ['2a9605eeafe84974b5b20628d42c0060', 'Calm young woman: smooth and thoughtful'],
+  ['57d4a7fa3d944ca5b2407f916ce5f4d5', 'Warm young woman: gentle and sincere'],
+  ['b545c585f631496c914815291da4e893', 'Friendly woman: bright and clear'],
+];
+let fishVoice = localStorage.getItem('joi-voice') || FISH_VOICES[0][0];
+if (!FISH_VOICES.some(([id]) => id === fishVoice)) fishVoice = FISH_VOICES[0][0];
+
 // The device's voice: a natural-sounding female English voice when there is one.
 let nativeVoice = null;
 function pickVoice() {
@@ -207,6 +226,7 @@ class Speaker {
     else if (PHONE_VOICE) voiceMode = 'phone';
     else { voiceMode = 'kokoro'; showLoad(); this.startKokoro(); return; }
     loadState.voice = 1; loadState.voiceDone = true; showLoad();
+    if (voiceMode === 'fish') showVoicePicker();
   }
 
   // Fish Audio, from her reply server: the sentence's audio and the time of
@@ -216,7 +236,7 @@ class Speaker {
     const stop = new AbortController();
     const timer = setTimeout(() => stop.abort(), 25000);
     try {
-      const r = await fetch(this.server + '/speak', { method: 'POST', body: JSON.stringify({ text }), signal: stop.signal });
+      const r = await fetch(this.server + '/speak', { method: 'POST', body: JSON.stringify({ text, voice: fishVoice }), signal: stop.signal });
       const data = await r.json();
       if (!r.ok || !data.audio) throw new Error(data.error || `voice ${r.status}`);
       const bytes = Uint8Array.from(atob(data.audio), (c) => c.charCodeAt(0));
@@ -455,6 +475,16 @@ class Speaker {
   }
 }
 const speaker = new Speaker();
+
+// The voice menu, shown when Joi speaks with Fish Audio.
+function showVoicePicker() {
+  const pick = $('voice');
+  for (const [id, name] of FISH_VOICES) pick.add(new Option(name, id, false, id === fishVoice));
+  $('voicerow').hidden = false;
+  const sample = () => { speaker.stop(); speaker.say("Hi, I'm Joi! This is how I sound. Do you like it?", ['smile']); };
+  pick.onchange = () => { fishVoice = pick.value; localStorage.setItem('joi-voice', fishVoice); sample(); };
+  $('hearvoice').onclick = sample;
+}
 window.joi.speaker = speaker;
 
 // ---------------------------------------------------------------- voice in
