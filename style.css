@@ -26,6 +26,9 @@ header { display: flex; align-items: center; justify-content: space-between; }
 h1 { margin: 0; font-size: 22px; letter-spacing: 0.04em;
   background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .head-right { display: flex; align-items: center; gap: 8px; }
+#signin { font-size: 12px; padding: 3px 10px; border-radius: 99px; border: none; cursor: pointer; color: white;
+  background: linear-gradient(135deg, var(--accent), var(--accent2)); max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#signin[hidden] { display: none; }
 #forget { font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid #3a3452; background: transparent; color: var(--muted); cursor: pointer; }
 #forget:hover { color: var(--text); }
 .msg.note { align-self: center; background: none; color: var(--muted); font-size: 12px; padding: 2px 0; }

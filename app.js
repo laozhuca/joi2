@@ -18,7 +18,9 @@ const session = (() => {
 })();
 const history = session.history;
 let trimmed = 0; // turns dropped from the front so far this visit
+let account = null; // the signed-in Google user (Firebase), or null
 function saveSession() {
+  if (account) return; // signed in: the server keeps the chat
   const extra = history.length - KEEP_TURNS;
   if (extra > 0) { history.splice(0, extra); trimmed += extra; session.remembered = Math.max(0, session.remembered - extra); }
   try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch { /* storage full or blocked */ }
@@ -96,8 +98,13 @@ function addMsg(role, text = '') {
 // Where she left off: the last messages from this visitor's earlier visits.
 for (const t of history.slice(-30)) addMsg(t.role, t.content);
 if (history.length) addMsg('note', 'Earlier chats — Joi remembers you.');
-$('forget').onclick = () => {
+$('forget').onclick = async () => {
   if (!confirm('Forget your chats? Joi won\'t remember you after this.')) return;
+  if (account) {
+    const server = await serverCheck;
+    const r = server && await fetch(server + '/forget', { method: 'POST', body: JSON.stringify({ token: await account.getIdToken() }) }).catch(() => null);
+    if (!r?.ok) { addMsg('error', "Couldn't reach the server to forget your chats. Try again in a moment."); return; }
+  }
   localStorage.removeItem(SESSION_KEY);
   history.length = 0; session.memory = ''; session.remembered = 0;
   log.replaceChildren();
@@ -700,13 +707,18 @@ async function askServer(server) {
     // Sent as text/plain so the browser needn't ask permission first (no CORS preflight).
     const body = JSON.stringify({
       messages: history.slice(-WINDOW),
-      memory: session.memory,
+      memory: account ? '' : session.memory,
+      token: account ? await account.getIdToken() : undefined,
       zone: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
       offset: -new Date().getTimezoneOffset(),
     });
     const response = await fetch(server + '/reply', { method: 'POST', body, signal: stop.signal });
     const data = await response.json();
-    if (response.ok && data.answer) return data.answer;
+    if (response.ok && data.answer) {
+      if (data.remember && account) rememberOnServer(server);
+      return data.answer;
+    }
+    if (response.status === 401) return "You've been signed out. Please sign in again so I can remember our chat.";
     if (response.status === 429 || response.status === 413) return data.error;
   } catch {
   } finally {
@@ -756,6 +768,7 @@ serverCheck.then((server) => {
 // Turns about to leave the reply window are condensed into Joi's notes, a batch at a time.
 let remembering = false;
 async function rememberOlder() {
+  if (account) return; // signed in: the server says when (rememberOnServer)
   const upto = history.length - WINDOW;
   if (remembering || upto - session.remembered < 8) return;
   const server = await serverCheck;
@@ -774,6 +787,67 @@ async function rememberOlder() {
   } catch { /* an older server without /remember: try again later */ }
   finally { remembering = false; }
 }
+
+// Signed in, the server condenses older turns itself; the page only starts it.
+function rememberOnServer(server) {
+  account.getIdToken().then((token) => fetch(server + '/remember', { method: 'POST', body: JSON.stringify({ token }) })).catch(() => {});
+}
+
+// ---------------------------------------------------------------- sign-in
+// Google sign-in (Firebase Auth) keeps the chat in the visitor's account on the
+// server (Firestore), so Joi remembers them on every device. Signed out, it
+// stays in this browser as before. The first sign-in takes this browser's chat along.
+const signBtn = $('signin');
+function showChat(turns) {
+  log.replaceChildren();
+  for (const t of turns.slice(-30)) addMsg(t.role, t.content);
+  if (turns.length) addMsg('note', 'Earlier chats — Joi remembers you.');
+}
+async function startSignIn() {
+  const { firebaseConfig } = await import('./firebase-config.js?v=1');
+  if (!firebaseConfig.apiKey) return;
+  const server = await serverCheck;
+  if (!server || !(await fetch(server + '/health').then((r) => r.json()).catch(() => ({}))).accounts) return;
+  const V = 'https://www.gstatic.com/firebasejs/11.0.2/';
+  const { initializeApp } = await import(V + 'firebase-app.js');
+  const { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } = await import(V + 'firebase-auth.js');
+  const auth = getAuth(initializeApp(firebaseConfig));
+  signBtn.hidden = false;
+  signBtn.onclick = async () => {
+    if (account) { if (confirm('Sign out? Joi will remember you when you sign in again.')) await signOut(auth); return; }
+    try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+    catch (e) { if (e?.code !== 'auth/popup-closed-by-user') addMsg('error', `Couldn't sign in: ${e?.message || e}`); }
+  };
+  onAuthStateChanged(auth, async (u) => {
+    if (u) {
+      try {
+        const local = history.length ? { history: history.slice(), memory: session.memory } : undefined;
+        const r = await fetch(server + '/session', { method: 'POST', body: JSON.stringify({ token: await u.getIdToken(), import: local }) });
+        const data = await r.json();
+        if (!r.ok) throw new Error(data.error || r.status);
+        account = u;
+        history.splice(0, history.length, ...data.history);
+        showChat(history);
+        signBtn.textContent = (u.displayName || 'Signed in').split(' ')[0];
+        signBtn.title = `Signed in as ${u.email || u.displayName}. Tap to sign out.`;
+      } catch (e) {
+        addMsg('error', `Couldn't load your saved chats: ${e.message}`);
+        await signOut(auth);
+      }
+    } else {
+      account = null;
+      // Back to this browser's own chat.
+      let s = {};
+      try { s = JSON.parse(localStorage.getItem(SESSION_KEY)) || {}; } catch { /* none */ }
+      history.splice(0, history.length, ...(Array.isArray(s.history) ? s.history : []));
+      session.memory = String(s.memory || ''); session.remembered = s.remembered | 0;
+      showChat(history);
+      signBtn.textContent = 'Sign in';
+      signBtn.title = 'Sign in with Google so Joi remembers you on every device';
+    }
+  });
+}
+startSignIn().catch(() => {});
 
 async function getAnswer() {
   const server = await serverCheck;
