@@ -804,7 +804,7 @@ function showChat(turns) {
   if (turns.length) addMsg('note', 'Earlier chats — Joi remembers you.');
 }
 async function startSignIn() {
-  const { firebaseConfig } = await import('./firebase-config.js?v=1');
+  const { firebaseConfig } = await import('./firebase-config.js?v=2');
   if (!firebaseConfig.apiKey) return;
   const server = await serverCheck;
   if (!server || !(await fetch(server + '/health').then((r) => r.json()).catch(() => ({}))).accounts) return;
