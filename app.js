@@ -798,6 +798,7 @@ function rememberOnServer(server) {
 // server (Firestore), so Joi remembers them on every device. Signed out, it
 // stays in this browser as before. The first sign-in takes this browser's chat along.
 const signBtn = $('signin');
+$('privacylink').onclick = () => $('privacy').showModal();
 function showChat(turns) {
   log.replaceChildren();
   for (const t of turns.slice(-30)) addMsg(t.role, t.content);

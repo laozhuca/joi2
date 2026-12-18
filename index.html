@@ -10,7 +10,7 @@
   <link rel="icon" href="icon-512.png" sizes="512x512" type="image/png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <meta name="theme-color" content="#ff4f86" />
-  <link rel="stylesheet" href="style.css?v=6" />
+  <link rel="stylesheet" href="style.css?v=7" />
 </head>
 <body>
   <div id="stage">
@@ -55,7 +55,10 @@
     </div>
 
     <div id="options">
-      <label><input type="checkbox" id="handsfree" checked /> Hands-free (listen again after Joi speaks)</label>
+      <div class="optrow">
+        <label><input type="checkbox" id="handsfree" checked /> Hands-free (listen again after Joi speaks)</label>
+        <button id="privacylink" type="button">Privacy</button>
+      </div>
       <div id="voicerow" hidden>
         <label for="voice">Voice</label>
         <select id="voice" aria-label="Joi's voice"></select>
@@ -64,6 +67,20 @@
     </div>
   </main>
 
-  <script type="module" src="app.js?v=11"></script>
+  <dialog id="privacy" aria-labelledby="privacytitle">
+    <h2 id="privacytitle">Privacy</h2>
+    <p><b>What Joi keeps.</b> Your recent messages (up to 200) and short notes Joi writes about you, such as your name, what you like and what you're up to, so she remembers you next time.</p>
+    <ul>
+      <li><b>Signed out:</b> kept only in this browser, on this device.</li>
+      <li><b>Signed in with Google:</b> kept on Joi's server (Google Cloud Firestore) under your account, with your first name, so she remembers you on every device. Your email address isn't stored.</li>
+    </ul>
+    <p><b>Where your messages go.</b> To answer, your message, the last few messages, your notes, and your local time and rough area (from your time zone) are sent to an AI model (DeepSeek, through OpenRouter). Questions about live things like the weather or news may be looked up on the web. The text Joi says is sent to Fish Audio to make her voice. When the server can't be reached, a small model in your browser answers instead, and nothing leaves your device.</p>
+    <p><b>Your voice.</b> When you talk, your browser turns speech into text, and some browsers (such as Safari and Chrome) use Apple's or Google's speech service for this. Joi only receives the text; no audio is recorded or kept.</p>
+    <p><b>Not kept:</b> recordings, your IP address (it's only used for a short-lived daily message limit), or anything for ads or tracking.</p>
+    <p><b>Delete it.</b> Tap <b>Forget me</b> to delete your messages and notes, from this browser and, if you're signed in, from the server.</p>
+    <form method="dialog"><button>OK</button></form>
+  </dialog>
+
+  <script type="module" src="app.js?v=12"></script>
 </body>
 </html>

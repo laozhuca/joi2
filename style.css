@@ -25,6 +25,18 @@ html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at 38%
 header { display: flex; align-items: center; justify-content: space-between; }
 h1 { margin: 0; font-size: 22px; letter-spacing: 0.04em;
   background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.optrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#privacylink { flex: none; font: inherit; background: none; border: none; padding: 0; color: var(--muted); text-decoration: underline; cursor: pointer; }
+#privacylink:hover { color: var(--text); }
+#privacy { max-width: min(520px, calc(100vw - 32px)); max-height: 85vh; overflow: auto; padding: 20px 22px; border-radius: 16px;
+  border: 1px solid rgba(255,255,255,0.08); background: #1a1727; color: var(--text); font-size: 14px; line-height: 1.5; }
+#privacy::backdrop { background: rgba(10, 8, 18, 0.6); }
+#privacy h2 { margin: 0 0 8px; font-size: 18px; }
+#privacy ul { padding-left: 20px; margin: 6px 0; }
+#privacy p { margin: 8px 0; }
+#privacy form { text-align: right; margin-top: 12px; }
+#privacy form button { padding: 8px 18px; border: none; border-radius: 10px; color: white; cursor: pointer;
+  background: linear-gradient(135deg, var(--accent), var(--accent2)); }
 .head-right { display: flex; align-items: center; gap: 8px; }
 #signin { font-size: 12px; padding: 3px 10px; border-radius: 99px; border: none; cursor: pointer; color: white;
   background: linear-gradient(135deg, var(--accent), var(--accent2)); max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
