@@ -10,7 +10,7 @@
   <link rel="icon" href="icon-512.png" sizes="512x512" type="image/png" />
   <link rel="apple-touch-icon" href="apple-touch-icon.png" />
   <meta name="theme-color" content="#ff4f86" />
-  <link rel="stylesheet" href="style.css?v=4" />
+  <link rel="stylesheet" href="style.css?v=5" />
 </head>
 <body>
   <div id="stage">
@@ -33,7 +33,10 @@
   <main id="panel">
     <header>
       <h1>Joi</h1>
-      <span id="status" class="status idle">idle</span>
+      <span class="head-right">
+        <button id="forget" type="button" title="Forget your chats with Joi">Forget me</button>
+        <span id="status" class="status idle">idle</span>
+      </span>
     </header>
 
     <div id="log" aria-live="polite"></div>
@@ -60,6 +63,6 @@
     </div>
   </main>
 
-  <script type="module" src="app.js?v=8"></script>
+  <script type="module" src="app.js?v=9"></script>
 </body>
 </html>

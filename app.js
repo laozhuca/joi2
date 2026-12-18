@@ -3,7 +3,26 @@ import { keyframes } from './lipsync.js';
 
 const $ = (id) => document.getElementById(id);
 const log = $('log'), statusEl = $('status'), micBtn = $('mic'), interimEl = $('interim');
-const history = [];
+// ---------------------------------------------------------------- session
+// Each visitor's chat with Joi is kept in their own browser, so she remembers
+// them next time: the recent turns, plus short notes about them that the server
+// condenses from older turns (/remember) and gets back with every reply.
+// Nothing is stored on the server. "Forget me" clears it.
+const SESSION_KEY = 'joi-session', KEEP_TURNS = 200, WINDOW = 12;
+const session = (() => {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY));
+    if (s && Array.isArray(s.history)) return { history: s.history, memory: String(s.memory || ''), remembered: s.remembered | 0 };
+  } catch { /* none yet, or unreadable */ }
+  return { history: [], memory: '', remembered: 0 };
+})();
+const history = session.history;
+let trimmed = 0; // turns dropped from the front so far this visit
+function saveSession() {
+  const extra = history.length - KEEP_TURNS;
+  if (extra > 0) { history.splice(0, extra); trimmed += extra; session.remembered = Math.max(0, session.remembered - extra); }
+  try { localStorage.setItem(SESSION_KEY, JSON.stringify(session)); } catch { /* storage full or blocked */ }
+}
 
 let state = 'idle';
 
@@ -74,6 +93,15 @@ function addMsg(role, text = '') {
   log.scrollTop = log.scrollHeight;
   return el;
 }
+// Where she left off: the last messages from this visitor's earlier visits.
+for (const t of history.slice(-30)) addMsg(t.role, t.content);
+if (history.length) addMsg('note', 'Earlier chats — Joi remembers you.');
+$('forget').onclick = () => {
+  if (!confirm('Forget your chats? Joi won\'t remember you after this.')) return;
+  localStorage.removeItem(SESSION_KEY);
+  history.length = 0; session.memory = ''; session.remembered = 0;
+  log.replaceChildren();
+};
 
 // ---------------------------------------------------------------- voice out
 // Joi speaks with Kokoro's "Heart" voice, a natural open voice model running in
@@ -620,6 +648,8 @@ async function send(text) {
     el.textContent = full; log.scrollTop = log.scrollHeight;
     flush(true);
     history.push({ role: 'assistant', content: full || '…' });
+    saveSession();
+    rememberOlder();
     if (!full) { el.remove(); setState('idle'); }
   } catch (e) {
     el.remove();
@@ -669,7 +699,8 @@ async function askServer(server) {
   try {
     // Sent as text/plain so the browser needn't ask permission first (no CORS preflight).
     const body = JSON.stringify({
-      messages: history.slice(-12),
+      messages: history.slice(-WINDOW),
+      memory: session.memory,
       zone: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
       offset: -new Date().getTimezoneOffset(),
     });
@@ -721,6 +752,28 @@ serverCheck.then((server) => {
   navigator.storage?.persist?.().catch(() => {});
   try { startWorker(); worker.postMessage({ load: true }); } catch {}
 });
+
+// Turns about to leave the reply window are condensed into Joi's notes, a batch at a time.
+let remembering = false;
+async function rememberOlder() {
+  const upto = history.length - WINDOW;
+  if (remembering || upto - session.remembered < 8) return;
+  const server = await serverCheck;
+  if (!server) return;
+  remembering = true;
+  try {
+    const older = history.slice(session.remembered, upto).slice(-40), before = trimmed;
+    const r = await fetch(server + '/remember', { method: 'POST', body: JSON.stringify({ memory: session.memory, messages: older }) });
+    const data = await r.json();
+    if (r.ok && typeof data.memory === 'string') {
+      session.memory = data.memory;
+      // Turns dropped from the front while waiting move the index back.
+      session.remembered = Math.max(session.remembered, upto - (trimmed - before));
+      saveSession();
+    }
+  } catch { /* an older server without /remember: try again later */ }
+  finally { remembering = false; }
+}
 
 async function getAnswer() {
   const server = await serverCheck;

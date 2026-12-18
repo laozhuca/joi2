@@ -25,6 +25,10 @@ html, body { margin: 0; height: 100%; background: radial-gradient(ellipse at 38%
 header { display: flex; align-items: center; justify-content: space-between; }
 h1 { margin: 0; font-size: 22px; letter-spacing: 0.04em;
   background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.head-right { display: flex; align-items: center; gap: 8px; }
+#forget { font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid #3a3452; background: transparent; color: var(--muted); cursor: pointer; }
+#forget:hover { color: var(--text); }
+.msg.note { align-self: center; background: none; color: var(--muted); font-size: 12px; padding: 2px 0; }
 .status { font-size: 12px; padding: 3px 10px; border-radius: 99px; background: #2a2540; color: var(--muted); }
 .status.listening { background: #1f4a3a; color: #8ff0c4; }
 .status.thinking { background: #4a3d1f; color: #f0d58f; }
