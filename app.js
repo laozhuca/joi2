@@ -25,7 +25,7 @@ const loadState = { avatar: 0, voice: 0, avatarDone: false, voiceDone: false };
 function showLoad() {
   if (!$('loader')) return;
   const { avatar: a, voice: v } = loadState;
-  const pct = Math.round((PHONE_VOICE ? a : a * 0.3 + v * 0.7) * 100);
+  const pct = Math.round((voiceMode === 'kokoro' ? a * 0.3 + v * 0.7 : a) * 100);
   $('loadbar').style.width = `${pct}%`;
   $('loader').setAttribute('aria-valuenow', pct);
   $('loadtext').textContent = !loadState.avatarDone ? `Loading Joi… ${pct}%`
@@ -98,7 +98,13 @@ const APPLE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(
 // Kokoro (~90 MB) and the head (~37 MB) together don't fit in an iPhone's
 // memory, so on iPhones and iPads Joi speaks with the device's own voice and
 // her lips follow the words (see speakNative). ?kokoro forces Kokoro anyway.
-const PHONE_VOICE = APPLE && 'speechSynthesis' in window && !new URLSearchParams(location.search).has('kokoro');
+const FORCE_KOKORO = new URLSearchParams(location.search).has('kokoro');
+const PHONE_VOICE = APPLE && 'speechSynthesis' in window && !FORCE_KOKORO;
+// Which voice Joi speaks with, chosen once her reply server has answered:
+// 'fish'   Fish Audio through her reply server (POST /speak), with word timings;
+// 'phone'  the device's own voice (iPhones and iPads, when Fish isn't available);
+// 'kokoro' Kokoro in this browser (computers, when Fish isn't available, or ?kokoro).
+let voiceMode = null;
 
 // The device's voice: a natural-sounding female English voice when there is one.
 let nativeVoice = null;
@@ -140,6 +146,19 @@ function wordShapes(word) {
   if (w.length > 2 && w.endsWith('e') && out.at(-1) === 'e') out.pop();
   return out;
 }
+// Fish Audio's word timings: [[word, start, end], ...] in seconds.
+function wordKeys(words) {
+  const keys = [{ t: 0, shape: 'rest', w: 1 }];
+  words.forEach(([word, start, end], n) => {
+    const shapes = wordShapes(word);
+    if (!shapes.length || !(end > start)) return;
+    const step = (end - start) / shapes.length;
+    shapes.forEach((shape, i) => keys.push({ t: start + step * (i + 0.5), shape, w: shape === 'tdn' || shape === 'k' ? 0.7 : 1 }));
+    const next = words[n + 1];
+    if (!next || next[1] - end > 0.15) keys.push({ t: end + 0.06, shape: 'rest', w: 1 });
+  });
+  return keys.sort((a, b) => a.t - b.t);
+}
 const SECS_PER_SHAPE = 0.072;  // at the voice's normal rate
 function textKeys(words, from, t0) {
   const keys = [{ t: t0, shape: 'rest', w: 1 }];
@@ -178,8 +197,36 @@ class Speaker {
     this.onIdle = () => {};
     this.gen = 0;
     this.kokoro = { state: 'off', worker: null, pending: new Map(), next: 0 };
-    if (PHONE_VOICE) { loadState.voice = 1; loadState.voiceDone = true; }
-    else this.startKokoro();
+    // After the page's other code has run (serverCheck is defined below).
+    setTimeout(() => this.chooseVoice(), 0);
+  }
+
+  async chooseVoice() {
+    const server = await serverCheck;
+    if (server && serverSpeech.has(server) && !FORCE_KOKORO) { voiceMode = 'fish'; this.server = server; }
+    else if (PHONE_VOICE) voiceMode = 'phone';
+    else { voiceMode = 'kokoro'; showLoad(); this.startKokoro(); return; }
+    loadState.voice = 1; loadState.voiceDone = true; showLoad();
+  }
+
+  // Fish Audio, from her reply server: the sentence's audio and the time of
+  // each word. Her lips follow the words, with the shapes inside each word
+  // spread over its length.
+  async fishAudio(text) {
+    const stop = new AbortController();
+    const timer = setTimeout(() => stop.abort(), 25000);
+    try {
+      const r = await fetch(this.server + '/speak', { method: 'POST', body: JSON.stringify({ text }), signal: stop.signal });
+      const data = await r.json();
+      if (!r.ok || !data.audio) throw new Error(data.error || `voice ${r.status}`);
+      const bytes = Uint8Array.from(atob(data.audio), (c) => c.charCodeAt(0));
+      this.ctx ||= audioContext();
+      const buf = await this.ctx.decodeAudioData(bytes.buffer);
+      buf.lipKeys = wordKeys(data.words || []);
+      return buf;
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   showVoiceStatus(text) {
@@ -284,9 +331,17 @@ class Speaker {
   sayPart(text, moves) {
     let audio = null;
     if (this.useServerTTS) audio = this.elevenLabsAudio(text);
-    else if (this.kokoro.state === 'ready' && latin(text)) audio = this.kokoroAudio(text, VOICE);
+    else if (voiceMode === 'fish') {
+      // If Fish fails for a sentence, fall back to the other voices.
+      audio = this.fishAudio(text).catch((e) => {
+        console.warn('Fish Audio failed for this sentence:', e);
+        if (PHONE_VOICE) return 'native';
+        if (this.kokoro.state === 'ready' && latin(text)) return this.kokoroAudio(text, VOICE);
+        throw e;
+      });
+    } else if (this.kokoro.state === 'ready' && latin(text)) audio = this.kokoroAudio(text, VOICE);
     audio?.catch(() => {}); // handled when played
-    this.queue.push({ text, audio, moves, native: PHONE_VOICE });
+    this.queue.push({ text, audio, moves, native: voiceMode === 'phone' });
     if (!this.busy) this.next();
   }
 
@@ -314,7 +369,7 @@ class Speaker {
       } else if (item.audio) {
         const buf = await item.audio;
         move();
-        if (gen === this.gen) await this.playBuffer(buf);
+        if (gen === this.gen) await (buf === 'native' ? this.speakNative(item.text) : this.playBuffer(buf));
       }
       move();
     } catch (e) {
@@ -539,11 +594,16 @@ const servers = [
   'https://joi-oracle-14883962202.us-central1.run.app',
 ];
 
+// Servers that offer Joi's Fish Audio voice (their /health says speech: true).
+const serverSpeech = new Set();
 async function healthy(server) {
   const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), 4000);
+  // Long enough for a sleeping server to start.
+  const timer = setTimeout(() => stop.abort(), 8000);
   try {
-    return (await fetch(server + '/health', { cache: 'no-store', signal: stop.signal })).ok;
+    const r = await fetch(server + '/health', { cache: 'no-store', signal: stop.signal });
+    if (r.ok && (await r.json().catch(() => ({}))).speech) serverSpeech.add(server);
+    return r.ok;
   } catch {
     return false;
   } finally {
