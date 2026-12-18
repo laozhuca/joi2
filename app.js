@@ -25,7 +25,7 @@ const loadState = { avatar: 0, voice: 0, avatarDone: false, voiceDone: false };
 function showLoad() {
   if (!$('loader')) return;
   const { avatar: a, voice: v } = loadState;
-  const pct = Math.round((a * 0.3 + v * 0.7) * 100);
+  const pct = Math.round((PHONE_VOICE ? a : a * 0.3 + v * 0.7) * 100);
   $('loadbar').style.width = `${pct}%`;
   $('loader').setAttribute('aria-valuenow', pct);
   $('loadtext').textContent = !loadState.avatarDone ? `Loading Joi… ${pct}%`
@@ -95,6 +95,62 @@ for (const type of ['pointerdown', 'touchend', 'keydown', 'click']) {
 }
 
 const APPLE = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+// Kokoro (~90 MB) and the head (~37 MB) together don't fit in an iPhone's
+// memory, so on iPhones and iPads Joi speaks with the device's own voice and
+// her lips follow the words (see speakNative). ?kokoro forces Kokoro anyway.
+const PHONE_VOICE = APPLE && 'speechSynthesis' in window && !new URLSearchParams(location.search).has('kokoro');
+
+// The device's voice: a natural-sounding female English voice when there is one.
+let nativeVoice = null;
+function pickVoice() {
+  const all = speechSynthesis.getVoices().filter((v) => /^en[-_]/i.test(v.lang));
+  const names = ['Ava', 'Samantha', 'Allison', 'Susan', 'Zoe', 'Nicky', 'Serena', 'Karen', 'Moira', 'Tessa', 'Kate'];
+  const score = (v) => {
+    const i = names.findIndex((n) => v.name.includes(n));
+    return (i < 0 ? 0 : 100 - i) + (/premium/i.test(v.name) ? 40 : /enhanced/i.test(v.name) ? 20 : 0) + (/en[-_]US/i.test(v.lang) ? 5 : 0);
+  };
+  nativeVoice = all.sort((a, b) => score(b) - score(a))[0] || null;
+}
+if (PHONE_VOICE) { pickVoice(); speechSynthesis.addEventListener?.('voiceschanged', pickVoice); }
+// iOS speaks only after a touch has started speech once: say nothing on the first touch.
+let nativeUnlocked = false;
+function unlockNative() {
+  if (!PHONE_VOICE || nativeUnlocked) return;
+  nativeUnlocked = true;
+  const u = new SpeechSynthesisUtterance(' ');
+  u.volume = 0;
+  speechSynthesis.speak(u);
+}
+for (const type of ['pointerdown', 'touchend', 'keydown', 'click']) {
+  addEventListener(type, unlockNative, { capture: true, passive: true });
+}
+
+// Lip sync from text, for the device voice (which gives no sound to measure):
+// each letter becomes a mouth shape, spread over the word as it is spoken.
+const LETTER = { a: 'aa', e: 'e', i: 'i', y: 'i', o: 'o', u: 'u', w: 'u', m: 'mbp', b: 'mbp', p: 'mbp', f: 'fv', v: 'fv',
+  t: 'tdn', d: 'tdn', n: 'tdn', l: 'tdn', s: 's', z: 's', c: 's', x: 's', j: 'sh', k: 'k', g: 'k', q: 'k', h: 'k', r: 'er' };
+const PAIRS = { th: 'th', sh: 'sh', ch: 'sh', ee: 'i', oo: 'u', ou: 'o', ow: 'o', ai: 'e', ay: 'e', ea: 'i', ph: 'fv', ng: 'k' };
+function wordShapes(word) {
+  const w = word.toLowerCase().replace(/[^a-z]/g, ''), out = [];
+  for (let i = 0; i < w.length; i++) {
+    const pair = PAIRS[w.slice(i, i + 2)];
+    if (pair) { out.push(pair); i++; } else if (LETTER[w[i]]) out.push(LETTER[w[i]]);
+  }
+  // A silent final e.
+  if (w.length > 2 && w.endsWith('e') && out.at(-1) === 'e') out.pop();
+  return out;
+}
+const SECS_PER_SHAPE = 0.072;  // at the voice's normal rate
+function textKeys(words, from, t0) {
+  const keys = [{ t: t0, shape: 'rest', w: 1 }];
+  let t = t0 + 0.03;
+  for (const word of words.slice(from)) {
+    for (const shape of wordShapes(word)) { keys.push({ t, shape, w: shape === 'tdn' || shape === 'k' ? 0.7 : 1 }); t += SECS_PER_SHAPE; }
+    if (/[,.;:!?]$/.test(word)) { keys.push({ t: t + 0.05, shape: 'rest', w: 1 }); t += 0.25; } else t += 0.03;
+  }
+  keys.push({ t: t + 0.1, shape: 'rest', w: 1 });
+  return keys;
+}
 
 // Split text into pieces of at most max characters, at commas or other pauses
 // when possible, else between words.
@@ -122,7 +178,8 @@ class Speaker {
     this.onIdle = () => {};
     this.gen = 0;
     this.kokoro = { state: 'off', worker: null, pending: new Map(), next: 0 };
-    this.startKokoro();
+    if (PHONE_VOICE) { loadState.voice = 1; loadState.voiceDone = true; }
+    else this.startKokoro();
   }
 
   showVoiceStatus(text) {
@@ -229,7 +286,7 @@ class Speaker {
     if (this.useServerTTS) audio = this.elevenLabsAudio(text);
     else if (this.kokoro.state === 'ready' && latin(text)) audio = this.kokoroAudio(text, VOICE);
     audio?.catch(() => {}); // handled when played
-    this.queue.push({ text, audio, moves });
+    this.queue.push({ text, audio, moves, native: PHONE_VOICE });
     if (!this.busy) this.next();
   }
 
@@ -237,6 +294,7 @@ class Speaker {
     this.gen++;
     this.queue = [];
     try { this.source?.stop(); } catch {}
+    if (PHONE_VOICE) { speechSynthesis.cancel(); avatar.speak(null); }
     this.busy = false;
     avatar.setLevel(0);
   }
@@ -250,7 +308,10 @@ class Speaker {
     let moved = false;
     const move = () => { if (!moved && gen === this.gen) item.moves?.forEach((m) => avatar.gesture(m)); moved = true; };
     try {
-      if (item.audio) {
+      if (item.native) {
+        move();
+        if (gen === this.gen) await this.speakNative(item.text);
+      } else if (item.audio) {
         const buf = await item.audio;
         move();
         if (gen === this.gen) await this.playBuffer(buf);
@@ -266,6 +327,40 @@ class Speaker {
       }
     }
     if (gen === this.gen) this.next();
+  }
+
+  // The device's own voice. Her lips follow the text; each word the voice
+  // reaches re-times the rest, so they stay together.
+  speakNative(text) {
+    return new Promise((resolve) => {
+      const u = new SpeechSynthesisUtterance(text);
+      if (nativeVoice) { u.voice = nativeVoice; u.lang = nativeVoice.lang; } else u.lang = 'en-US';
+      u.rate = 1; u.pitch = 1.08;
+      const words = text.split(/\s+/).filter(Boolean);
+      // Character offset of each word, to match the voice's word events.
+      const starts = [];
+      let at = 0;
+      for (const w of words) { at = text.indexOf(w, at); starts.push(at); at += w.length; }
+      const now = () => performance.now() / 1000;
+      let keys = [];
+      const clock = () => now();
+      const retime = (from) => { keys = textKeys(words, from, now()); avatar.speak(keys, clock); };
+      let done = false;
+      const finish = () => { if (done) return; done = true; clearTimeout(guard); avatar.speak(null); resolve(); };
+      u.onstart = () => retime(0);
+      u.onboundary = (e) => {
+        if (e.name && e.name !== 'word') return;
+        let i = starts.findIndex((s) => s >= e.charIndex);
+        if (i < 0) i = words.length - 1;
+        if (i > 0) retime(i);
+      };
+      u.onend = finish;
+      u.onerror = finish;
+      // If the voice never reports the end, don't wait forever.
+      const guard = setTimeout(finish, 4000 + text.length * 120);
+      audioSession('playback');
+      speechSynthesis.speak(u);
+    });
   }
 
   // Real audio: drive the mouth from the measured loudness.

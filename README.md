@@ -10,6 +10,7 @@ This combines:
 - **Brain, voice and lip sync:** from [laozhuca/joi](https://github.com/laozhuca/joi).
   - Replies come from Joi's reply server (DeepSeek V4 Flash on OpenRouter). If the server can't be reached, SmolLM2 runs in the browser instead (`model.js`).
   - Her voice is Kokoro-82M "Heart", running in the browser (`voice.js`, `models/kokoro`). The model reports the exact timing of every sound.
+  - On iPhones and iPads, Kokoro (about 90 MB) and the head don't fit in memory together, so Joi uses the device's own English voice instead, preferring Ava or Samantha (a Premium or Enhanced voice if one is installed). Her lips follow the words of the text, re-timed at each word the voice reaches. Add `?kokoro` to the address to try Kokoro anyway.
   - `lipsync.js` turns those sounds into mouth shapes. `avatar.js` maps each shape onto Mira's fitted speech poses (Ah, Ee, Oh, F/V and jaw angle, from `Mira-Visemes.json`).
 
 ## How she moves (`avatar.js`)
