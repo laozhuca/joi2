@@ -72,10 +72,6 @@ export class Avatar {
     this.start = performance.now();
     this.last = this.start;
     this.cover = 0;
-    // Where she looks: 0 = her resting pose (head tipped down, eyes lowered),
-    // 1 = eye contact with the visitor. See attend().
-    this.look = 0; this.lookGoal = 0; this.lift = 0; this.liftGoal = 0;
-    this.nextLook = 2; this.lookUntil = 0;
   }
 
   async load(onProgress) {
@@ -122,33 +118,6 @@ export class Avatar {
     return out;
   }
 
-  // Eye contact comes and goes: in her resting pose she looks a little down,
-  // and glances up at the visitor now and then, with her eyes alone or lifting
-  // her head too. Speaking, she holds eye contact most of the time and looks
-  // away only briefly; listening, a little more than at rest.
-  attend(t, talking) {
-    const mode = talking || this.mood === 'speaking' ? 'speaking' : this.mood === 'listening' ? 'listening' : 'idle';
-    if (mode !== this.lookMode) { this.lookMode = mode; this.nextLook = Math.min(this.nextLook, t + 0.3); }
-    if (t >= this.nextLook) {
-      const r = Math.random();
-      if (mode === 'speaking') {
-        // Mostly looking at you, with a short glance down or aside.
-        const away = this.lookGoal > 0.5 && r < 0.6;
-        this.lookGoal = away ? 0.15 : 1; this.liftGoal = away ? 0.2 : 0.75;
-        this.lookAside = away && Math.random() < 0.5 ? (Math.random() < 0.5 ? -1 : 1) : 0;
-        this.nextLook = t + (away ? 0.6 + Math.random() * 0.7 : 2.2 + Math.random() * 2.8);
-      } else if (this.lookGoal > 0.5) {
-        // Back to the resting pose.
-        this.lookGoal = 0; this.liftGoal = 0; this.lookAside = 0;
-        this.nextLook = t + (mode === 'listening' ? 1.2 + Math.random() * 2 : 2.5 + Math.random() * 4.5);
-      } else {
-        // A glance at you: eyes only, or the head lifts too.
-        this.lookGoal = 1; this.liftGoal = r < (mode === 'listening' ? 0.6 : 0.4) ? 0.8 : 0.25; this.lookAside = 0;
-        this.nextLook = t + (mode === 'listening' ? 2 + Math.random() * 2.5 : 1.1 + Math.random() * 1.6);
-      }
-    }
-  }
-
   tick(ms) {
     if (!this.rig) return;
     const t = (ms - this.start) / 1000;
@@ -190,29 +159,15 @@ export class Avatar {
     // The fitted speech poses move the eyes too; keep a quarter of that.
     pose.speechEyes = Object.fromEntries(SPEECH.filter((n) => n.startsWith('Pose')).map((n) => [n, 0.25 * pose[n]]));
 
-    // Gaze: her resting pose looks a little down; eye contact now and then.
-    this.attend(t, talking);
-    this.look += (this.lookGoal - this.look) * (1 - Math.exp(-dt * 6));   // eyes move quickly
-    this.lift += (this.liftGoal - this.lift) * (1 - Math.exp(-dt * 2.6)); // the head follows slowly
-    const HEAD_DOWN = 0.18, down = HEAD_DOWN * (1 - this.lift);
-    const thinking = this.mood === 'thinking';
-    if (!thinking) {
-      // Eyes lowered at rest; to meet your eyes, they rise by what the head still tips down.
-      pose['Gaze Down'] += 1.0 * (1 - this.look);
-      pose['Gaze Up'] += this.look * Math.min(1.2, down / 0.15);
-      if (this.lookAside) pose[this.lookAside > 0 ? 'Gaze Left' : 'Gaze Right'] += 0.3 * (1 - this.look);
-    }
-
     // Idle life: breathing, small head drift, hair sway, glances, ear twitches.
     const say = talking ? 1 : 0;
     pose.breath = 0.78 * Math.sin(t * 1.97);
     pose.turn = 0.042 * Math.sin(t * 1.5) + say * 0.05 * Math.sin(t * 3.1);
-    pose.nod = down + 0.013 * Math.cos(t * 1.77) + say * 0.022 * Math.cos(t * 5.3);
+    pose.nod = 0.013 * Math.cos(t * 1.77) + say * 0.022 * Math.cos(t * 5.3);
     pose.roll = 0.022 * Math.sin(t * 1.18) + (this.mood === 'listening' ? 0.05 : 0);
     pose['Hair Sway'] += 0.14 * (1 + Math.sin(t * 1.5));
-    const wander = 1 - this.look;
-    pose['Gaze Left'] += wander * 0.12 * Math.max(0, Math.tanh(4 * Math.sin(t * 0.9)));
-    pose['Gaze Right'] += wander * 0.1 * Math.max(0, -Math.tanh(4 * Math.sin(t * 0.9)));
+    pose['Gaze Left'] += 0.12 * Math.max(0, Math.tanh(4 * Math.sin(t * 0.9)));
+    pose['Gaze Right'] += 0.1 * Math.max(0, -Math.tanh(4 * Math.sin(t * 0.9)));
     const ear = this.mood === 'listening' ? 0.6 : 0;
     pose['Ear R'] += ear + 0.29 * Math.pow(Math.max(0, Math.cos(t * 1.12 + 2)), 55);
     pose['Ear L'] += ear + 0.25 * Math.pow(Math.max(0, Math.cos(t * 0.83)), 60);
