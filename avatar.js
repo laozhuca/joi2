@@ -87,7 +87,7 @@ export class Avatar {
     c.addEventListener('pointermove', (e) => {
       if (!drag) return;
       view.yaw = Math.max(-1.4, Math.min(1.4, drag[2] + (e.clientX - drag[0]) * 0.008));
-      view.tilt = Math.max(-0.5, Math.min(0.5, drag[3] - (e.clientY - drag[1]) * 0.006));
+      view.tilt = Math.max(-0.5, Math.min(0.5, drag[3] + (e.clientY - drag[1]) * 0.006));
     });
     c.addEventListener('lostpointercapture', () => { drag = null; });
     this.dragging = () => !!drag;
