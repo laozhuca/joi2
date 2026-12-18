@@ -21,6 +21,7 @@ This combines:
 - **Moods:** her ears perk up and her eyes widen while she listens. While she thinks, she looks up and to the side.
 - **Idle:** she breathes, drifts and blinks, her hair sways, her ears twitch and she glances around.
 - **View:** drag to look around her. She turns back when you let go.
+- **Lighting:** the sun button (top left) switches between Mira's three lighting modes: studio, warm and night. The light on her and the backdrop change together. The choice is kept in the browser.
 
 ## Run locally
 

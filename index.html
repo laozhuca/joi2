@@ -6,12 +6,15 @@
   <title>Joi — voice companion</title>
   <meta name="description" content="Talk with Joi, a voice chat companion with a rigged, talking 3D head." />
   <link rel="icon" href="cat.svg" />
-  <link rel="stylesheet" href="style.css?v=2" />
+  <link rel="stylesheet" href="style.css?v=3" />
 </head>
 <body>
   <div id="stage">
     <canvas id="avatar" aria-label="Joi, a talking 3D girl with silver hair and cat ears. Drag to look around her."></canvas>
   </div>
+  <button id="light" type="button" title="Lighting: studio" aria-label="Change lighting (studio)">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.6 1.6M17.4 17.4 19 19M5 19l1.6-1.6M17.4 6.6 19 5"/></svg>
+  </button>
   <div id="credit">3D head: <a href="https://github.com/laozhuca/mira">Mira rig</a> · drag to look around</div>
 
   <div id="loader" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
@@ -53,6 +56,6 @@
     </div>
   </main>
 
-  <script type="module" src="app.js?v=5"></script>
+  <script type="module" src="app.js?v=6"></script>
 </body>
 </html>

@@ -36,8 +36,23 @@ function showLoad() {
     setTimeout(() => $('loader')?.remove(), 700);
   }
 }
+// Lighting, as in Mira's studio: studio, warm or night, kept in this browser.
+const LIGHTS = ['studio', 'warm', 'night'];
+let light = Math.max(0, LIGHTS.indexOf(localStorage.getItem('joi-light')));
+function setLight(n) {
+  light = n;
+  document.documentElement.dataset.light = n;
+  if (avatar.rig) avatar.rig.view.light = n;
+  const name = LIGHTS[n];
+  $('light').title = `Lighting: ${name}`;
+  $('light').setAttribute('aria-label', `Change lighting (${name})`);
+  localStorage.setItem('joi-light', name);
+}
+$('light').onclick = () => setLight((light + 1) % LIGHTS.length);
+setLight(light);
+
 avatar.load((f) => { loadState.avatar = f; showLoad(); })
-  .then(() => { loadState.avatar = 1; loadState.avatarDone = true; showLoad(); })
+  .then(() => { setLight(light); loadState.avatar = 1; loadState.avatarDone = true; showLoad(); })
   .catch((e) => {
     console.error(e);
     $('loadtext').textContent = "Joi's avatar couldn't load. Please reload the page.";
