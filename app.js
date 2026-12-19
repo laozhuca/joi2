@@ -72,19 +72,43 @@ function setLight(n) {
 $('light').onclick = () => setLight((light + 1) % LIGHTS.length);
 setLight(light);
 
-// Background behind Joi: her room, kitchen, bedroom, gym or backyard, kept in this browser.
+// Background behind Joi: her room, kitchen, bedroom, gym or backyard (kept in this browser),
+// shown in the morning, day, twilight or night version for the time in Los Angeles right now.
 const SCENES = ['room', 'kitchen', 'bedroom', 'gym', 'backyard'];
+// Rough LA sunrise and sunset by month, in local clock hours (daylight saving included).
+const SUNRISE = [6.95, 6.75, 7.1, 6.5, 6.0, 5.7, 5.85, 6.25, 6.65, 7.0, 6.45, 6.85];
+const SUNSET = [17.15, 17.65, 19.05, 19.5, 19.9, 20.1, 20.1, 19.7, 19.1, 18.45, 16.95, 16.75];
+function laTime() {
+  const parts = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Los_Angeles', month: 'numeric', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' })
+    .formatToParts(new Date());
+  const get = (t) => Number(parts.find((p) => p.type === t).value);
+  const month = get('month') - 1, hour = get('hour') + get('minute') / 60;
+  const rise = SUNRISE[month], set = SUNSET[month];
+  if (hour >= rise - 0.5 && hour < rise + 2.5) return 'morning';
+  if (hour >= rise + 2.5 && hour < set - 0.5) return 'day';
+  if (hour >= set - 0.5 && hour < set + 1) return 'twilight';
+  return 'night';
+}
 let scene = Math.max(0, SCENES.indexOf(localStorage.getItem('joi-scene')));
+function showBackground() {
+  const name = SCENES[scene], when = laTime(), src = `bg/${name}-${when}.jpg`;
+  const bg = $('bg');
+  if (!bg.src.endsWith(src)) {
+    const next = new Image();  // load first so the old picture stays until the new one is ready
+    next.onload = () => { bg.src = src; };
+    next.src = src;
+  }
+  $('scene').title = `Background: ${name} (${when} in LA)`;
+  $('scene').setAttribute('aria-label', `Change background (${name}, ${when})`);
+}
 function setScene(n) {
   scene = n;
-  const name = SCENES[n];
-  for (const s of SCENES) $(s).hidden = s !== name;
-  $('scene').title = `Background: ${name}`;
-  $('scene').setAttribute('aria-label', `Change background (${name})`);
-  localStorage.setItem('joi-scene', name);
+  localStorage.setItem('joi-scene', SCENES[n]);
+  showBackground();
 }
 $('scene').onclick = () => setScene((scene + 1) % SCENES.length);
 setScene(scene);
+setInterval(showBackground, 60000);
 
 avatar.load((f) => { loadState.avatar = f; showLoad(); })
   .then(() => { setLight(light); loadState.avatar = 1; loadState.avatarDone = true; showLoad(); })
