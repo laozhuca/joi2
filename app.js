@@ -798,6 +798,8 @@ function rememberOnServer(server) {
 // server (Firestore), so Joi remembers them on every device. Signed out, it
 // stays in this browser as before. The first sign-in takes this browser's chat along.
 const signBtn = $('signin');
+// Joi's room: a still picture for visitors who ask for less motion.
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) { $('room').removeAttribute('autoplay'); $('room').pause(); }
 $('privacylink').onclick = () => $('privacy').showModal();
 function showChat(turns) {
   log.replaceChildren();

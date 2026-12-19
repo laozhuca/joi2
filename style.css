@@ -102,6 +102,11 @@ h1 { margin: 0; font-size: 22px; letter-spacing: 0.04em;
 #voicerow[hidden] { display: none; }
 #voice { flex: 1; min-width: 0; padding: 6px 8px; border-radius: 8px; border: 1px solid #3a3452; background: #1a1727; color: var(--text); font-size: 13px; }
 #hearvoice { padding: 6px 10px; border-radius: 8px; border: none; background: #3a3452; color: var(--text); cursor: pointer; font-size: 13px; white-space: nowrap; }
+/* Joi's room behind her: a still loft with life outside the window (art/room). */
+#room { position: fixed; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 50%;
+  filter: blur(1.5px) brightness(.9); transform: scale(1.02); pointer-events: none; transition: filter .6s; }
+html[data-light="1"] #room { filter: blur(1.5px) brightness(1.08) saturate(1.05) sepia(.18); }
+html[data-light="2"] #room { filter: blur(1.5px) brightness(.72); }
 /* Mira's three lighting modes (studio, warm, night): the backdrop changes with the light on her. */
 html[data-light="1"], html[data-light="1"] body { background: radial-gradient(ellipse at 45% 43%, #f4ece6, #c4aea6); }
 html[data-light="2"], html[data-light="2"] body { background: radial-gradient(ellipse at 38% 37%, #4d607e, #151b2d); }
