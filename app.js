@@ -72,8 +72,8 @@ function setLight(n) {
 $('light').onclick = () => setLight((light + 1) % LIGHTS.length);
 setLight(light);
 
-// Background behind Joi: her room, kitchen, bedroom or gym, kept in this browser.
-const SCENES = ['room', 'kitchen', 'bedroom', 'gym'];
+// Background behind Joi: her room, kitchen, bedroom, gym or backyard, kept in this browser.
+const SCENES = ['room', 'kitchen', 'bedroom', 'gym', 'backyard'];
 let scene = Math.max(0, SCENES.indexOf(localStorage.getItem('joi-scene')));
 function setScene(n) {
   scene = n;
