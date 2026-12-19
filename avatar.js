@@ -9,7 +9,7 @@
 //   setLevel(v)             loudness, for speech without timing
 //   gesture(name)           nod, shake, tilt, wink, shrug, eyeroll, smile,
 //                           grin, laugh, surprise, pout, ooh
-import { loadRig } from './rig.js';
+import { loadRig } from './rig.js?v=2';
 
 const unit = (x) => Math.max(0, Math.min(1, x));
 const ease = (x) => x * x * (3 - 2 * x);
@@ -78,7 +78,8 @@ export class Avatar {
     this.rig = await loadRig(this.canvas, onProgress);
     this.names = [...new Set(['Jaw Open', 'Lip Part', ...this.rig.names])];
     this.rig.view.zoom = 1;
-    const tick = (ms) => { requestAnimationFrame(tick); this.tick(ms); };
+    // In VR the headset drives the frames instead (enterVR).
+    const tick = (ms) => { requestAnimationFrame(tick); if (!this.rig.inXR()) this.tick(ms); };
     requestAnimationFrame(tick);
     // Drag to look around her; she turns back when let go.
     const c = this.canvas, view = this.rig.view;
@@ -92,6 +93,12 @@ export class Avatar {
     c.addEventListener('lostpointercapture', () => { drag = null; });
     this.dragging = () => !!drag;
   }
+
+  // Meta Quest and other headsets: stereo 3D, one view per eye.
+  canVR() { return !!this.rig?.enterXR; }
+  inVR() { return !!this.rig?.inXR(); }
+  enterVR(onEnd) { return this.rig.enterXR((ms) => this.tick(ms), onEnd); }
+  exitVR() { this.rig?.exitXR(); }
 
   setCover(f) { this.cover = f; }
   setMood(m) { this.mood = m; }

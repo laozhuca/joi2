@@ -101,11 +101,28 @@ export async function loadRig(canvas,onProgress){
  const view={zoom:1,yaw:0,tilt:0,wire:false,spin:false,light:0}
  const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,premultipliedAlpha:false})
  const paint=gl?graphics(gl,parts):software(canvas,parts)
+ // WebXR (Meta Quest and other headsets): each eye gets its own view of the
+ // life-size model (units are metres), so the 3D depth is real stereo.
+ let xr=null
+ async function enterXR(onFrame,onEnd){
+  const session=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']})
+  await gl.makeXRCompatible()
+  const layer=new XRWebGLLayer(session,gl)
+  session.updateRenderState({baseLayer:layer})
+  let space
+  try{space=await session.requestReferenceSpace('local-floor')}catch{space=await session.requestReferenceSpace('local')}
+  xr={session,space,layer,frame:null,place:null}
+  session.addEventListener('end',()=>{xr=null;onEnd?.()})
+  const loop=(t,frame)=>{if(!xr)return;session.requestAnimationFrame(loop);xr.frame=frame;try{onFrame(t)}finally{if(xr)xr.frame=null}}
+  session.requestAnimationFrame(loop)
+  return session
+ }
  function render(pose){
+  if(xr&&!xr.frame)return
   let w=canvas.clientWidth,h=canvas.clientHeight
-  if(!w||!h)return
+  if(!xr&&(!w||!h))return
   let scale=Math.min(devicePixelRatio,gl?2:1,(gl?1950:720)/Math.max(w,h))
-  if(canvas.width!==Math.round(w*scale)||canvas.height!==Math.round(h*scale)){canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale)}
+  if(!xr&&canvas.width!==Math.round(w*scale)||canvas.height!==Math.round(h*scale)){canvas.width=Math.round(w*scale);canvas.height=Math.round(h*scale)}
   if(!pose.headMatrix){
    // Apply the same tilt response to unscripted idle and speech movement.
    pose['Hair Back']=unit(-(pose.nod||0)*180/(Math.PI*9.5))
@@ -182,9 +199,27 @@ export async function loadRig(canvas,onProgress){
   }
   const orbit=rotate(view.yaw,view.tilt,0),head=view.teeth?rotate(0,0,0):pose.headMatrix||rotate(pose.turn||0,pose.nod||0,pose.roll||0)
   let a=canvas.width/canvas.height,s=2*view.zoom/Math.max(.566,.49/a)
-  paint({offset:view.teeth?null:pose.headOffset,isolate:view.teeth,orbit,head,zoom:[s/a,s],wire:view.wire&&!view.teeth,breath:view.teeth?0:pose.breath||0,light:view.light})
+  let stereo=null
+  if(xr){
+   const seen=xr.frame.getViewerPose(xr.space)
+   if(!seen)return
+   if(!xr.place){
+    // Stand her about 80 cm in front of where the visitor first looks, at eye level.
+    const p=seen.transform.position
+    xr.place=[p.x,p.y-.06,p.z-.8]
+   }
+   stereo={fb:xr.layer.framebuffer,place:xr.place,backdrop:view.backdrop,
+    views:seen.views.map(v=>{const r=xr.layer.getViewport(v);return {viewport:[r.x,r.y,r.width,r.height],viewProj:multiply(v.projectionMatrix,v.transform.inverse.matrix)}})}
+  }
+  paint({offset:view.teeth?null:pose.headOffset,isolate:view.teeth,orbit:stereo?rotate(0,0,0):orbit,head,zoom:[s/a,s],wire:!stereo&&view.wire&&!view.teeth,breath:view.teeth?0:pose.breath||0,light:view.light,stereo})
  }
- return {names,render,view,reel,duration,smile}
+ return {names,render,view,reel,duration,smile,enterXR:gl&&navigator.xr?enterXR:null,inXR:()=>!!xr,exitXR:()=>xr?.session.end()}
+}
+// 4x4 column-major a*b.
+function multiply(a,b){
+ const o=new Float32Array(16)
+ for(let c=0;c<4;c++)for(let r=0;r<4;r++){let v=0;for(let k=0;k<4;k++)v+=a[k*4+r]*b[c*4+k];o[c*4+r]=v}
+ return o
 }
 function rotate(y,p,r){
  let a=Math.cos(y),b=Math.sin(y),c=Math.cos(p),d=Math.sin(p),e=Math.cos(r),f=Math.sin(r)
@@ -203,6 +238,7 @@ function graphics(g,parts){
  in vec3 vertex,normal,color;in vec2 uv;in vec4 weights;
  out vec3 N,C;out vec2 U;
  uniform mat3 orbit,head;uniform vec3 offset;uniform float neck;uniform vec2 zoom;uniform float breath;
+ uniform bool stereo;uniform mat4 viewProj;uniform vec3 place;
  void main(){
   vec3 pivot=vec3(0.,.345,-.009);
   float w=weights.z+weights.w+neck*weights.y;
@@ -210,7 +246,7 @@ function graphics(g,parts){
   p.y+=breath*(.004-.002*w);
   p=orbit*(p-vec3(0.,.39,0.));
   patchColor=lid;N=orbit*mix(normal,head*normal,w);U=uv;C=color;
-  gl_Position=vec4(p.xy*zoom*1.57/(1.57-p.z),-p.z*2.,1.);
+  gl_Position=stereo?viewProj*vec4(p+place,1.):vec4(p.xy*zoom*1.57/(1.57-p.z),-p.z*2.,1.);
  }`)
  shader(g.FRAGMENT_SHADER,`#version 300 es
  precision highp float;
@@ -275,13 +311,44 @@ function graphics(g,parts){
   }
  }
  g.enable(g.DEPTH_TEST);g.depthFunc(g.LEQUAL)
- return ({isolate,orbit,head,zoom,wire,breath,light,offset})=>{
+ // In VR the page's background picture hangs on a big screen behind her.
+ const back=g.createProgram()
+ for(const [t,src] of [[g.VERTEX_SHADER,`#version 300 es
+ in vec2 corner;uniform mat4 viewProj;uniform vec3 center;uniform vec2 size;out vec2 U;
+ void main(){U=vec2(corner.x*.5+.5,.5-corner.y*.5);gl_Position=viewProj*vec4(center+vec3(corner*size*.5,0.),1.);}`],[g.FRAGMENT_SHADER,`#version 300 es
+ precision highp float;in vec2 U;uniform sampler2D picture;out vec4 pixel;
+ void main(){pixel=vec4(texture(picture,U).rgb*.92,1.);}`]]){
+  const sh=g.createShader(t);g.shaderSource(sh,src);g.compileShader(sh)
+  if(!g.getShaderParameter(sh,g.COMPILE_STATUS))throw Error(g.getShaderInfoLog(sh))
+  g.attachShader(back,sh)
+ }
+ g.linkProgram(back)
+ const backVao=g.createVertexArray();g.bindVertexArray(backVao)
+ buf(g.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]))
+ const cornerLoc=g.getAttribLocation(back,'corner');g.enableVertexAttribArray(cornerLoc);g.vertexAttribPointer(cornerLoc,2,g.FLOAT,false,0,0)
+ g.bindVertexArray(null)
+ const backTex=g.createTexture();let backSrc=''
+ function backdrop(img,viewProj,place){
+  if(!img||!img.complete||!img.naturalWidth)return
+  g.useProgram(back);g.activeTexture(g.TEXTURE0);g.bindTexture(g.TEXTURE_2D,backTex)
+  if(img.currentSrc!==backSrc){
+   backSrc=img.currentSrc
+   g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,img)
+   g.generateMipmap(g.TEXTURE_2D);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR_MIPMAP_LINEAR)
+  }
+  const bl=n=>g.getUniformLocation(back,n)
+  g.uniformMatrix4fv(bl('viewProj'),false,viewProj)
+  g.uniform3fv(bl('center'),[place[0],place[1]+.1,place[2]-4.5]);g.uniform2fv(bl('size'),[10,10*img.naturalHeight/img.naturalWidth])
+  g.bindVertexArray(backVao);g.drawArrays(g.TRIANGLE_STRIP,0,4)
+  g.useProgram(program)
+ }
+ return ({isolate,orbit,head,zoom,wire,breath,light,offset,stereo})=>{
+  g.useProgram(program)
   g.uniform3fv(loc('offset'),offset||[0,0,0])
   g.uniform1f(loc('neck'),offset?0:.24)
-  g.viewport(0,0,g.canvas.width,g.canvas.height);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT)
   g.uniformMatrix3fv(loc('orbit'),false,orbit);g.uniformMatrix3fv(loc('head'),false,head);g.uniform2fv(loc('zoom'),zoom)
   g.uniform1i(loc('isolate'),+!!isolate);g.uniform1f(loc('breath'),breath);g.uniform1f(loc('light'),light);g.uniform1i(loc('wire'),0)
-  if(wire){g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1,1)}
+  g.uniform1i(loc('stereo'),+!!stereo)
   for(const p of parts){
    if(p.hidden)continue
    g.bindVertexArray(p.vao)
@@ -289,10 +356,31 @@ function graphics(g,parts){
    if(p.layers.length){g.bindBuffer(g.ARRAY_BUFFER,p.cbo);g.bufferSubData(g.ARRAY_BUFFER,0,p.color)}
    if(p.moving.length){g.bindBuffer(g.ARRAY_BUFFER,p.nbo);g.bufferSubData(g.ARRAY_BUFFER,0,p.normal)}
    g.bindBuffer(g.ARRAY_BUFFER,p.xyz);g.bufferSubData(g.ARRAY_BUFFER,0,p.pos)
-   g.uniform1i(loc('body'),+p.skin);g.uniform1i(loc('painted'),+!!p.tex)
-   if(p.tex)g.bindTexture(g.TEXTURE_2D,textures.get(p.tex))
-   g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,p.index);g.drawElements(g.TRIANGLES,p.indices.length,g.UNSIGNED_INT,0)
   }
+  const draw=()=>{
+   for(const p of parts){
+    if(p.hidden)continue
+    g.bindVertexArray(p.vao)
+    g.uniform1i(loc('body'),+p.skin);g.uniform1i(loc('painted'),+!!p.tex)
+    if(p.tex)g.bindTexture(g.TEXTURE_2D,textures.get(p.tex))
+    g.bindBuffer(g.ELEMENT_ARRAY_BUFFER,p.index);g.drawElements(g.TRIANGLES,p.indices.length,g.UNSIGNED_INT,0)
+   }
+  }
+  if(stereo){
+   g.bindFramebuffer(g.FRAMEBUFFER,stereo.fb)
+   g.clearColor(.04,.04,.06,1);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT)
+   for(const v of stereo.views){
+    g.viewport(...v.viewport)
+    backdrop(stereo.backdrop,v.viewProj,stereo.place)
+    g.uniformMatrix4fv(loc('viewProj'),false,v.viewProj);g.uniform3fv(loc('place'),stereo.place)
+    draw()
+   }
+   g.bindVertexArray(null);g.bindFramebuffer(g.FRAMEBUFFER,null);g.clearColor(0,0,0,0)
+   return
+  }
+  g.viewport(0,0,g.canvas.width,g.canvas.height);g.clear(g.COLOR_BUFFER_BIT|g.DEPTH_BUFFER_BIT)
+  if(wire){g.enable(g.POLYGON_OFFSET_FILL);g.polygonOffset(1,1)}
+  draw()
   if(wire){
    g.disable(g.POLYGON_OFFSET_FILL);g.enable(g.BLEND);g.blendFunc(g.SRC_ALPHA,g.ONE_MINUS_SRC_ALPHA)
    g.uniform1i(loc('wire'),1)

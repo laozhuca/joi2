@@ -1,4 +1,4 @@
-import { Avatar } from './avatar.js?v=2';
+import { Avatar } from './avatar.js?v=3';
 import { keyframes } from './lipsync.js';
 
 const $ = (id) => document.getElementById(id);
@@ -110,8 +110,23 @@ $('scene').onclick = () => setScene((scene + 1) % SCENES.length);
 setScene(scene);
 setInterval(showBackground, 60000);
 
+// VR on Meta Quest (WebXR): Joi life-size in stereo 3D, her room on a big screen
+// behind her. Pull a trigger (or pinch) to talk; press the headset's menu button to leave.
+async function showVR() {
+  if (!avatar.canVR()) return;
+  try { if (await navigator.xr.isSessionSupported('immersive-vr')) $('vr').hidden = false; } catch { /* no VR here */ }
+}
+$('vr').onclick = async () => {
+  if (avatar.inVR()) { avatar.exitVR(); return; }
+  try {
+    const session = await avatar.enterVR(() => { $('vr').textContent = 'VR'; });
+    $('vr').textContent = 'Exit';
+    session.addEventListener('select', () => micBtn.click());
+  } catch (e) { addMsg('error', `Couldn't start VR: ${e.message || e}`); }
+};
+
 avatar.load((f) => { loadState.avatar = f; showLoad(); })
-  .then(() => { setLight(light); loadState.avatar = 1; loadState.avatarDone = true; showLoad(); })
+  .then(() => { setLight(light); avatar.rig.view.backdrop = $('bg'); loadState.avatar = 1; loadState.avatarDone = true; showLoad(); showVR(); })
   .catch((e) => {
     console.error(e);
     $('loadtext').textContent = "Joi's avatar couldn't load. Please reload the page.";
