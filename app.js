@@ -72,6 +72,22 @@ function setLight(n) {
 $('light').onclick = () => setLight((light + 1) % LIGHTS.length);
 setLight(light);
 
+// Background behind Joi: her room (slow video) or her kitchen, kept in this browser.
+const SCENES = ['room', 'kitchen'];
+let scene = Math.max(0, SCENES.indexOf(localStorage.getItem('joi-scene')));
+function setScene(n) {
+  scene = n;
+  const name = SCENES[n], room = $('room');
+  room.hidden = name !== 'room';
+  $('kitchen').hidden = name !== 'kitchen';
+  if (room.hidden) room.pause(); else room.play().catch(() => {});
+  $('scene').title = `Background: ${name}`;
+  $('scene').setAttribute('aria-label', `Change background (${name})`);
+  localStorage.setItem('joi-scene', name);
+}
+$('scene').onclick = () => setScene((scene + 1) % SCENES.length);
+setScene(scene);
+
 avatar.load((f) => { loadState.avatar = f; showLoad(); })
   .then(() => { setLight(light); loadState.avatar = 1; loadState.avatarDone = true; showLoad(); })
   .catch((e) => {
