@@ -1,4 +1,4 @@
-import { Avatar } from './avatar.js?v=4';
+import { Avatar } from './avatar.js?v=5';
 import { keyframes } from './lipsync.js';
 
 const $ = (id) => document.getElementById(id);

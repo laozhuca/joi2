@@ -11,7 +11,7 @@
 //   setLevel(v)             loudness, for speech without timing
 //   gesture(name)           nod, shake, tilt, wink, shrug, eyeroll, smile,
 //                           grin, laugh, surprise, pout, ooh
-import { loadRig } from './rig.js?v=3';
+import { loadRig } from './rig.js?v=4';
 
 const unit = (x) => Math.max(0, Math.min(1, x));
 // Camera framings: all of her, or from the hips up for talking.
@@ -212,9 +212,9 @@ export class Avatar {
     // Idle life: breathing, small head drift, hair sway, glances, ear twitches.
     const say = talking ? 1 : 0;
     pose.breath = 0.78 * Math.sin(t * 1.97);
-    pose.turn = 0.042 * Math.sin(t * 1.5) + say * 0.05 * Math.sin(t * 3.1);
-    pose.nod = 0.013 * Math.cos(t * 1.77) + say * 0.022 * Math.cos(t * 5.3);
-    pose.roll = 0.022 * Math.sin(t * 1.18) + (this.mood === 'listening' ? 0.05 : 0);
+    pose.turn = 0.018 * Math.sin(t * 0.7) + say * 0.012 * Math.sin(t * 1.3);
+    pose.nod = 0.007 * Math.cos(t * 0.9) + say * 0.008 * Math.cos(t * 2.1);
+    pose.roll = 0.008 * Math.sin(t * 0.6) + (this.mood === 'listening' ? 0.035 : 0);
     pose['Hair Sway'] += 0.14 * (1 + Math.sin(t * 1.5));
     pose['Gaze Left'] += 0.12 * Math.max(0, Math.tanh(4 * Math.sin(t * 0.9)));
     pose['Gaze Right'] += 0.1 * Math.max(0, -Math.tanh(4 * Math.sin(t * 0.9)));

@@ -103,8 +103,21 @@ export async function loadRig(canvas,onProgress){
   return out
  }
  const scratch=new Float32Array(16)
+ // The clips tip the head far to one side while the neck bends the other way.
+ // Take the two together, keep part of it (pitch, yaw, roll), and share it so
+ // neck and head always bend the same way.
+ const KEEP=[.7,.6,.25],NECK=.4
+ const rotvec=([x,y,z,w])=>{const l=Math.hypot(x,y,z),k=l<1e-6?2:2*Math.atan2(l,Math.abs(w))/l,s=w<0?-k:k;return [x*s,y*s,z*s]}
+ const fromRotvec=([x,y,z])=>{const a=Math.hypot(x,y,z);return a<1e-6?[0,0,0,1]:quat(x/a,y/a,z/a,a)}
+ function calmNeck(local){
+  const n=byName.Neck,h=byName.Head,a=rotvec(local[n].r),b=rotvec(local[h].r)
+  const total=KEEP.map((k,c)=>k*(a[c]+b[c]))
+  local[n].r=fromRotvec(total.map(v=>v*NECK))
+  local[h].r=fromRotvec(total.map(v=>v*(1-NECK)))
+ }
  function skeleton(body,pose){
   const local=(body||sample('Talk',0)).local.map(x=>({t:x.t,r:x.r,s:x.s}))
+  calmNeck(local)
   const turn=(joint,y,p,r)=>{const i=byName[joint];local[i].r=times(times(times(quat(0,1,0,y),quat(1,0,0,p)),quat(0,0,1,r)),local[i].r)}
   const yaw=pose.turn||0,nod=pose.nod||0,roll=pose.roll||0,breath=pose.breath||0
   turn('Neck',.25*yaw,.25*nod+.006*breath,.25*roll)
