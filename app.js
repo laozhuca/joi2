@@ -1,4 +1,4 @@
-import { Avatar } from './avatar.js?v=3';
+import { Avatar } from './avatar.js?v=4';
 import { keyframes } from './lipsync.js';
 
 const $ = (id) => document.getElementById(id);
@@ -40,7 +40,7 @@ addEventListener('resize', fitAvatar);
 new ResizeObserver(fitAvatar).observe($('panel'));
 fitAvatar();
 // ---------------------------------------------------------------- loading bar
-// The avatar (~37 MB) and Joi's voice model (~90 MB) both download before she
+// The avatar (~38 MB) and Joi's voice model (~90 MB) both download before she
 // can talk; the bar weighs each by its size.
 const loadState = { avatar: 0, voice: 0, avatarDone: false, voiceDone: false };
 function showLoad() {
@@ -54,6 +54,7 @@ function showLoad() {
   if (loadState.avatarDone && loadState.voiceDone) {
     $('loadbar').style.width = '100%';
     $('loader').classList.add('done');
+    if (!avatar.entered) avatar.enter();
     setTimeout(() => $('loader')?.remove(), 700);
   }
 }

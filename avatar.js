@@ -1,6 +1,8 @@
-// Joi's talking head: Mira's rigged 3D model (rig.js, Mira-3D.glb from
-// laozhuca/mira) driven by Joi's voice. The rig takes a pose, a set of named
-// blend shape weights plus head turn/nod/roll, and draws it with WebGL2.
+// Joi: Mira's rigged 3D model, body and head (rig.js, models/Joi-3D.glb), driven
+// by Joi's voice. The rig takes a face pose (named blend shape weights, head
+// turn/nod/roll) and a body pose from the model's clips, and draws it with WebGL2.
+// She walks on when the page is ready, then stands; she talks with her hands
+// while speaking. Scroll or double-click to see all of her or come closer.
 //
 // The page drives it with the same calls as Joi's first avatar:
 //   load(onProgress)        download and set up the model
@@ -9,9 +11,12 @@
 //   setLevel(v)             loudness, for speech without timing
 //   gesture(name)           nod, shake, tilt, wink, shrug, eyeroll, smile,
 //                           grin, laugh, surprise, pout, ooh
-import { loadRig } from './rig.js?v=2';
+import { loadRig } from './rig.js?v=3';
 
 const unit = (x) => Math.max(0, Math.min(1, x));
+// Camera framings: all of her, or from the hips up for talking.
+const FULL = { target: 0.9, height: 2.05 }, CLOSE = { target: 1.37, height: 0.98 };
+const ENTRANCE = 'Elegant', FADE = 0.6;
 const ease = (x) => x * x * (3 - 2 * x);
 
 // Joi's mouth shapes (lipsync.js) as Mira's fitted speech poses
@@ -72,12 +77,48 @@ export class Avatar {
     this.start = performance.now();
     this.last = this.start;
     this.cover = 0;
+    this.act = null;         // {clip, start} : the body clip being played
+    this.from = null;        // the body pose being faded out of
+    this.shown = null;       // the body pose on screen
+    this.entered = false;
+    this.close = null;       // null: follow the scene; 0..1: chosen by the visitor
+    this.framing = 0;
+    this.talkTurn = 0;
+  }
+
+  // Called once the page is ready: she walks on from the back left.
+  enter() {
+    const now = (performance.now() - this.start) / 1000;
+    this.entered = true;
+    this.play(ENTRANCE, now);
+    this.from = null;
+  }
+
+  play(clip, t) {
+    this.from = this.shown;
+    this.act = clip ? { clip, start: t } : null;
+    this.changed = t;
+  }
+
+  // Which body clip should be playing, and the pose it gives.
+  bodyAt(t, speaking) {
+    const rig = this.rig;
+    if (!this.entered) return rig.sample(ENTRANCE, 0);
+    const act = this.act, age = act ? t - act.start : 0;
+    const talking = act && act.clip !== ENTRANCE;
+    // The entrance finishes its walk before she starts gesturing.
+    if (speaking && !talking && (!act || age > 3.5)) this.play(this.talkTurn++ % 2 ? 'Gesture' : 'Talk', t);
+    else if (talking && !speaking) this.play(null, t);
+    else if (act && age > rig.clips[act.clip].duration) this.play(speaking ? (this.talkTurn++ % 2 ? 'Gesture' : 'Talk') : null, t);
+    let pose = this.act ? rig.sample(this.act.clip, t - this.act.start) : rig.sample('Talk', 0);
+    const w = (t - this.changed) / FADE;
+    if (this.from && w < 1) pose = rig.mix(this.from, pose, ease(unit(w)));
+    return (this.shown = pose);
   }
 
   async load(onProgress) {
     this.rig = await loadRig(this.canvas, onProgress);
     this.names = [...new Set(['Jaw Open', 'Lip Part', ...this.rig.names])];
-    this.rig.view.zoom = 1;
     // In VR the headset drives the frames instead (enterVR).
     const tick = (ms) => { requestAnimationFrame(tick); if (!this.rig.inXR()) this.tick(ms); };
     requestAnimationFrame(tick);
@@ -92,6 +133,8 @@ export class Avatar {
     });
     c.addEventListener('lostpointercapture', () => { drag = null; });
     this.dragging = () => !!drag;
+    c.addEventListener('wheel', (e) => { e.preventDefault(); this.close = unit((this.close ?? this.framing) - e.deltaY * 0.0012); }, { passive: false });
+    c.addEventListener('dblclick', () => { this.close = (this.close ?? this.framing) > 0.5 ? 0 : 1; });
   }
 
   // Meta Quest and other headsets: stereo 3D, one view per eye.
@@ -194,6 +237,13 @@ export class Avatar {
     // Turn back to face the visitor after a drag.
     const view = this.rig.view;
     if (!this.dragging()) { view.yaw *= Math.exp(-dt * 1.5); view.tilt *= Math.exp(-dt * 1.5); }
-    this.rig.render(pose);
+    const body = this.bodyAt(t, this.mood === 'speaking' || talking);
+    // All of her while she walks on, then closer for the conversation.
+    const arrived = this.entered && (!this.act || this.act.clip !== ENTRANCE || t - this.act.start > 4.5);
+    this.framing += ((this.close ?? (arrived ? 1 : 0)) - this.framing) * (1 - Math.exp(-dt * 2.2));
+    const k = ease(unit(this.framing));
+    view.target = FULL.target + (CLOSE.target - FULL.target) * k;
+    view.height = FULL.height + (CLOSE.height - FULL.height) * k;
+    this.rig.render(pose, body);
   }
 }

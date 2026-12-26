@@ -6,7 +6,7 @@ Talk to Joi with your voice, hear her answer, and watch her talk back.
 
 This combines:
 
-- **Head:** the rigged head from [laozhuca/mira](https://github.com/laozhuca/mira). `models/Mira-3D.glb` has a jaw bone, blend shapes for expressions and speech, eyes with glints, a mouth cavity and teeth. `rig.js` reads and draws it with WebGL2. It is Mira's reader, with download progress added.
+- **Body and head:** `models/Joi-3D.glb` is Mira's rigged model: a 59-joint body with four clips (Talk, Gesture, Entrance, Elegant) and a head with a jaw bone, blend shapes for expressions and speech, eyes, teeth and hair. `rig.js` reads and draws it with WebGL2. She walks on when the page is ready, moves her hands while speaking, and you can scroll or double-click to see all of her or come closer. Rebuild the file with `art/build_joi3d.py` (the old `Mira-3D.glb` it needs is in git history).
 - **Brain, voice and lip sync:** from [laozhuca/joi](https://github.com/laozhuca/joi).
   - Replies come from Joi's reply server (DeepSeek V4 Flash on OpenRouter). If the server can't be reached, SmolLM2 runs in the browser instead (`model.js`).
   - Her voice is Kokoro-82M "Heart", running in the browser (`voice.js`, `models/kokoro`). The model reports the exact timing of every sound.
