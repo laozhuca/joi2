@@ -16,7 +16,7 @@ import { loadRig } from './rig.js?v=4';
 const unit = (x) => Math.max(0, Math.min(1, x));
 // Camera framings: all of her, or from the hips up for talking.
 const FULL = { target: 0.9, height: 2.05 }, CLOSE = { target: 1.37, height: 0.98 };
-const ENTRANCE = 'Elegant', FADE = 0.6;
+const ENTRANCE = 'Toe', FADE = 0.6;
 const ease = (x) => x * x * (3 - 2 * x);
 
 // Joi's mouth shapes (lipsync.js) as Mira's fitted speech poses
@@ -107,7 +107,7 @@ export class Avatar {
     const act = this.act, age = act ? t - act.start : 0;
     const talking = act && act.clip !== ENTRANCE;
     // The entrance finishes its walk before she starts gesturing.
-    if (speaking && !talking && (!act || age > 3.5)) this.play(this.talkTurn++ % 2 ? 'Gesture' : 'Talk', t);
+    if (speaking && !talking && (!act || age > 4.5)) this.play(this.talkTurn++ % 2 ? 'Gesture' : 'Talk', t);
     else if (talking && !speaking) this.play(null, t);
     else if (act && age > rig.clips[act.clip].duration) this.play(speaking ? (this.talkTurn++ % 2 ? 'Gesture' : 'Talk') : null, t);
     let pose = this.act ? rig.sample(this.act.clip, t - this.act.start) : rig.sample('Talk', 0);
